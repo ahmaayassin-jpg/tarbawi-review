@@ -1,4 +1,4 @@
-/* ضع هنا رابط Google Apps Script بعد نشره (انظر README). اتركه فارغًا للتجربة المحلية. */
+/* رابط خادم Google Apps Script (انظر README). */
 window.REVIEW_CONFIG = {
-  endpoint: "",
+  endpoint: "https://script.google.com/macros/s/AKfycbzKzarUjYA6XHcbyeiA4eNJRoXg1KJyKijHS4dD4L05FAClEeoo4WrX7kJLh31B9giehg/exec",
 };
