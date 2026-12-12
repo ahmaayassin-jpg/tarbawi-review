@@ -151,26 +151,27 @@
     if (api.enabled && !S.checkedName) {
       const btn = $("#nextBtn"); btn.disabled = true;
       try {
-        const other = (await api.find(S.name)).filter((x) => x.id !== S.id);
-        if (other.length) { btn.disabled = false; return askResume(other[0]); }
+        if (!S.savedOnce && await api.exists(S.name)) { btn.disabled = false; return nameTaken(); }
       } catch (e) { /* بلا اتصال: نتابع ونحفظ محليًا */ }
       btn.disabled = false;
     }
-    S.checkedName = true;
+    S.checkedName = true; S.savedOnce = true;
     history.replaceState(null, "", location.pathname + "?r=" + S.id + location.hash);
     persist(); sync();
     go(steps()[2].k);
+    if (!S.linkShown) { S.linkShown = true; persist(false); openSheet(`<h2>رابطك الخاص</h2><p>تُحفظ ملاحظاتك أولًا بأول. إن أغلقت الصفحة وأردت العودة إليها، افتحها من هذا الرابط، فهو خاص بك ولا يفتح ملاحظاتك غيره.</p>${linkBox()}<div class="sheet-acts"><button class="btn pri" data-close>متابعة الجولة</button></div>`); bindLinkBox(); }
   }
-  function askResume(x) {
-    openSheet(`<h2>وجدنا مشاركة سابقة باسمك</h2><p>بدأت المراجعة من قبل${x.updatedAt ? "، وآخر تعديل كان " + fmtDate(x.updatedAt) : ""}${x.status === "submitted" ? "، وقد أرسلتها" : ""}. هل تتابعها حتى لا تتكرر ملاحظاتك؟</p>
-      <div class="sheet-acts"><button class="btn pri" id="useOld">نعم، تابع مشاركتي السابقة</button><button class="btn" id="useNew">لا، هذه مشاركة جديدة</button></div>`);
-    $("#useOld").onclick = async () => {
-      try { const d = await api.load(x.id); if (d) { S = { ...blank(), ...d, checkedName: true }; persist(false); history.replaceState(null, "", location.pathname + "?r=" + S.id); closeSheet(); go(S.status === "submitted" ? "review" : S.last && S.last !== "me" ? S.last : steps()[2].k); return; } } catch (e) {}
-      toast("تعذّر تحميل المشاركة السابقة، حاول بعد قليل");
-    };
-    $("#useNew").onclick = () => { S.checkedName = true; closeSheet(); confirmMe(); };
+  const myLink = () => location.origin + location.pathname + "?r=" + S.id;
+  const linkBox = () => `<div class="linkbox"><code dir="ltr">${esc(myLink())}</code><div class="linkbox-acts"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("رابطي الخاص لمراجعة منظومة المتابعة التربوية:\n" + myLink())}">أرسله لنفسي على واتساب</a><button class="btn" type="button" data-copy>نسخ الرابط</button></div></div>`;
+  function bindLinkBox(root = document) {
+    root.querySelectorAll("[data-copy]").forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(myLink()); toast("نُسخ الرابط"); } catch (e) { prompt("انسخ الرابط:", myLink()); } });
   }
-
+  function nameTaken() {
+    openSheet(`<h2>هذا الاسم مسجّل من قبل</h2><p>إن كنت بدأت المراجعة سابقًا، فافتحها من <b>رابطك الخاص</b> الذي ظهر لك أول مرة، حفاظًا على خصوصية الملاحظات.</p><p>وإن كان شخصًا آخر يحمل الاسم نفسه، فأضف اسم العائلة ليتميّز اسمك.</p>
+      <div class="sheet-acts"><button class="btn pri" id="fixName">تعديل الاسم</button><button class="btn" id="goNew">متابعة بالاسم نفسه</button></div>`);
+    $("#fixName").onclick = () => { closeSheet(); $("#nm")?.focus(); };
+    $("#goNew").onclick = () => { S.checkedName = true; closeSheet(); confirmMe(); };
+  }
   /* ---------- شاشة من الجولة ---------- */
   let annot = false;
   function renderScreen(st) {
@@ -350,12 +351,14 @@
           ${S.top3.length ? `<ol class="rv-top">${S.top3.map((k) => `<li>${SECTIONS.find((s) => s.k === k)?.t}</li>`).join("")}</ol>` : `<p class="sub">لم تحدد أولويات بعد.</p>`}
           ${S.extra ? `<blockquote>${esc(S.extra).replace(/\n/g, "<br>")}</blockquote>` : ""}</section>
       </div>
+      <section class="rv-b"><div class="rv-h"><h2>رابطك الخاص للعودة</h2></div>${linkBox()}</section>
       <div class="send-box"><button class="btn gold lg" id="sendBtn">${S.status === "submitted" ? "إرسال التحديث" : "إرسال ملاحظاتي"}</button>
         ${api.enabled ? "" : `<p class="sub">الإرسال غير مفعّل في هذه النسخة التجريبية، وسيُحفظ ردّك كملف.</p>`}</div>
     </section>`;
     view.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
     const an = $("#allNotes"); if (an) bindNoteItems(an, renderReview);
     $("#sendBtn").onclick = submit;
+    bindLinkBox(view);
   }
 
   let sending = false;
@@ -393,8 +396,9 @@
       <p class="sub">${n ? `وضعت ${count(n, "ملاحظة", "ملاحظتين", "ملاحظات")} على الشاشات، و` : ""}قيّمت ${count(Object.values(S.screens).filter((x) => x.r).length, "شاشة", "شاشتين", "شاشات")}.</p>
       ${offline ? `<button class="btn gold lg" id="dl2">${svg("download", 18)} تنزيل ردّي</button>` : ""}
       <div class="done-acts"><button class="btn" id="edit">تعديل ملاحظاتي</button></div>
-      <p class="sub small">يمكنك العودة لتعديلها من الرابط نفسه على هذا الجهاز.</p>
+      <p class="sub small">لتعديلها لاحقًا افتح رابطك الخاص:</p>${linkBox()}
     </section>`;
+    bindLinkBox(view);
     $("#edit").onclick = () => go("review");
     $("#dl2")?.addEventListener("click", downloadMine);
     window.scrollTo(0, 0);
@@ -417,7 +421,8 @@
     });
     const name = (s) => s.id ? SCREENS[s.id].t : { me: "بياناتك", questions: "أسئلة من واقع عملك", wrap: "الأولويات والمقترحات", review: "المراجعة والإرسال" }[s.k];
     openSheet(`<h2>خريطة المراجعة</h2><p class="sub">انتقل إلى أي شاشة. لا يلزمك المرور على كل شيء.</p>
-      ${groups.map((G) => `<div class="map-g"><h3>${G.g === "مشترك" ? "التواصل والتكليفات" : G.g}</h3><ul>${G.items.map((s) => { const f = s.id && S.screens[s.id], n = s.id ? comments(s.id).length : 0, seen = s.id && S.visited[s.id]; return `<li><button data-k="${s.k}" class="${s.k === cur ? "cur" : ""}"><span class="mk ${f?.r ? "r-" + f.r : seen ? "seen" : ""}">${f?.r ? svg("check", 12, 3) : ""}</span><span class="grow">${name(s)}</span>${n ? `<span class="cnt">${svg("note", 12)} ${n}</span>` : ""}</button></li>`; }).join("")}</ul></div>`).join("")}`, null, "map");
+      ${groups.map((G) => `<div class="map-g"><h3>${G.g === "مشترك" ? "التواصل والتكليفات" : G.g}</h3><ul>${G.items.map((s) => { const f = s.id && S.screens[s.id], n = s.id ? comments(s.id).length : 0, seen = s.id && S.visited[s.id]; return `<li><button data-k="${s.k}" class="${s.k === cur ? "cur" : ""}"><span class="mk ${f?.r ? "r-" + f.r : seen ? "seen" : ""}">${f?.r ? svg("check", 12, 3) : ""}</span><span class="grow">${name(s)}</span>${n ? `<span class="cnt">${svg("note", 12)} ${n}</span>` : ""}</button></li>`; }).join("")}</ul></div>`).join("")}${S.id && S.savedOnce ? `<div class="map-g"><h3>رابطك الخاص للعودة</h3>${linkBox()}</div>` : ""}`, null, "map");
+    bindLinkBox(sheet);
     document.querySelectorAll("#sheet [data-k]").forEach((b) => b.onclick = () => go(b.dataset.k));
   }
 

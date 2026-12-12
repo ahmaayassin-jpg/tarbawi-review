@@ -33,8 +33,8 @@ window.RS = (() => {
     enabled: !!EP,
     save: (data) => call("POST", null, { action: "save", data }),
     load: (id) => call("GET", { action: "load", id }).then((j) => j.data),
-    find: (name) => call("GET", { action: "find", name: normName(name) }).then((j) => j.items || []),
-    all: (key) => call("GET", { action: "all", key }),
+    exists: (name) => call("GET", { action: "exists", name: normName(name) }).then((j) => !!j.exists),
+    all: (key) => call("POST", null, { action: "all", key }),
     triage: (key, cid, status, note) => call("POST", null, { action: "triage", key, cid, status, note }),
   };
 

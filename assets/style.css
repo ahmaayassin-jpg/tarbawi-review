@@ -431,3 +431,9 @@ body[data-step=done]{background:var(--paper)}
 #toast.show{transform:translate(-50%,0);opacity:1}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+.linkbox{background:var(--paper-2);border:1px solid var(--line);border-radius:14px;padding:12px}
+.linkbox code{display:block;font-size:12.5px;color:var(--ink-2);word-break:break-all;margin-bottom:10px;text-align:left}
+.linkbox-acts{display:flex;flex-wrap:wrap;gap:8px}
+.linkbox-acts .btn{flex:1;min-height:42px;font-size:14px;text-decoration:none}
+.done .linkbox{text-align:start;margin-top:8px}

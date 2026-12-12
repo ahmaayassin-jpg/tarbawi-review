@@ -16,8 +16,7 @@ http.createServer((req, res) => {
     if (req.method === "GET") {
       const p = u.query;
       if (p.action === "load") return json({ ok: true, data: db.responses[p.id] || null });
-      if (p.action === "find") return json({ ok: true, items: Object.values(db.responses).filter((d) => norm(d.name) === p.name).map((d) => ({ id: d.id, updatedAt: d.updatedAt, status: d.status })) });
-      if (p.action === "all") return p.key === ADMIN_KEY ? json({ ok: true, responses: Object.values(db.responses), triage: db.triage }) : json({ ok: false, error: "unauthorized" });
+      if (p.action === "exists") return json({ ok: true, exists: Object.values(db.responses).some((d) => norm(d.name) === p.name) });
       return json({ ok: true });
     }
     let body = "";
@@ -26,6 +25,7 @@ http.createServer((req, res) => {
       try {
         const b = JSON.parse(body);
         if (b.action === "save") { if (!/^[a-zA-Z0-9]{8,40}$/.test(b.data?.id || "")) return json({ ok: false, error: "bad id" }); db.responses[b.data.id] = b.data; store(db); return json({ ok: true }); }
+        if (b.action === "all") return b.key === ADMIN_KEY ? json({ ok: true, responses: Object.values(db.responses), triage: db.triage }) : json({ ok: false, error: "unauthorized" });
         if (b.action === "triage") { if (b.key !== ADMIN_KEY) return json({ ok: false, error: "unauthorized" }); db.triage[b.cid] = { status: b.status, note: b.note }; store(db); return json({ ok: true }); }
         json({ ok: false, error: "unknown" });
       } catch (e) { json({ ok: false, error: String(e) }); }
